@@ -25,9 +25,55 @@ export interface AccessTokenProvider {
   getAccessToken(forceRefresh?: boolean): Promise<string>;
   /** True when a 401 replay is worth trying (a refresh token exists). */
   canRefresh(): boolean;
+  /**
+   * Which login is in use and what it granted — read locally, no network.
+   * Only consulted to explain a Drive 403/404 (see {@link DRIVE_FILE_ONLY_HINT});
+   * optional so a plain test provider stays valid.
+   */
+  status?(): LoginStatus;
+}
+
+/** The slice of the component's AuthStatus the Drive 403/404 hint reads. */
+export interface LoginStatus {
+  source?: "env" | "stored";
+  /** Absent for env tokens — their scopes are unknown. */
+  grantedScopes?: string[];
 }
 
 export type HttpMethod = "GET" | "POST" | "DELETE";
+
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+/**
+ * Appended to a Drive 403/404 on the user's existing presentation (comments,
+ * export) when the stored login carries `drive.file` but not `drive` — the
+ * built-in client's scope set. drive.file reaches only files this app created,
+ * so the bare error ("File not found", "appNotAuthorizedToFile") would
+ * otherwise send the model chasing a wrong id or missing sharing.
+ */
+export const DRIVE_FILE_ONLY_HINT =
+  "The built-in sign-in grants Google Drive access only to files this server created (drive.file scope), so comments and export do not reach presentations created elsewhere. For those, connect your own OAuth client: setup_instructions → set_client → start_login again. The Slides editing tools keep working on any presentation.";
+
+/**
+ * Whether a Drive error is the "this app may not touch that file" answer a
+ * drive.file token gets: 404 notFound, or a 403 that is not a rate or quota
+ * limit (Drive answers those with 403 too, and they have nothing to do with
+ * file access).
+ */
+function isDriveFileAccessDenied(err: GoogleSlidesError): boolean {
+  if (err.status === 404) return true;
+  if (err.status !== 403) return false;
+  const body = err.body;
+  const envelope = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
+  const errors =
+    typeof envelope === "object" && envelope !== null && "errors" in envelope ? envelope.errors : undefined;
+  if (!Array.isArray(errors)) return true;
+  return !errors.some(
+    (e: unknown) =>
+      typeof e === "object" && e !== null && "reason" in e && /limit|quota/i.test(String(e.reason)),
+  );
+}
 
 /** Google's OAuth2 token endpoint — refresh tokens are exchanged here. */
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -543,6 +589,42 @@ export class GoogleSlidesClient {
     query?: Record<string, string | number | boolean | undefined>,
   ): Promise<T> {
     return this.requestAgainst(this.driveBase, method, path, body, query);
+  }
+
+  /**
+   * Runs a Drive call on the user's EXISTING presentation (comments, export —
+   * never the temp image upload, which this server creates and drive.file
+   * covers). A 403/404 that denies file access under a drive.file-only stored
+   * login is rethrown with {@link DRIVE_FILE_ONLY_HINT}, keeping the original
+   * status and message.
+   */
+  private async onUserFile<T>(call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (err) {
+      if (err instanceof GoogleSlidesError && isDriveFileAccessDenied(err) && this.isDriveFileOnlyLogin()) {
+        throw new GoogleSlidesError(err.status, err.body, DRIVE_FILE_ONLY_HINT);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * True when the token in use is a stored in-chat login that granted
+   * `drive.file` but not `drive` (the built-in client's scope set). Env tokens
+   * — this config's own or the provider's — never qualify: their scopes are
+   * unknown, and the hint would point at the wrong fix.
+   */
+  private isDriveFileOnlyLogin(): boolean {
+    if (this.canRefresh() || this.config.accessToken || !this.tokenProvider?.status) return false;
+    let status: LoginStatus;
+    try {
+      status = this.tokenProvider.status();
+    } catch {
+      return false;
+    }
+    const granted = status.grantedScopes ?? [];
+    return status.source === "stored" && granted.includes(DRIVE_FILE_SCOPE) && !granted.includes(DRIVE_SCOPE);
   }
 
   private async requestAgainst<T>(
@@ -1144,8 +1226,16 @@ export class GoogleSlidesClient {
 
   // ---- Comments (Drive API v3, scoped to this one file) ----
 
-  /** Comment threads on the presentation file. Drive requires an explicit fields mask. */
+  /**
+   * Comment threads on the presentation file. Drive requires an explicit fields
+   * mask. The presentation is the user's own file, so a drive.file-only login
+   * gets the own-client hint on 403/404.
+   */
   async manageComments(p: ManageCommentsParams): Promise<unknown> {
+    return this.onUserFile(() => this.commentsRequest(p));
+  }
+
+  private async commentsRequest(p: ManageCommentsParams): Promise<unknown> {
     const filePath = `drive/v3/files/${encodeURIComponent(p.presentationId)}/comments`;
     const needComment = (): string => {
       if (!p.commentId) throw new Error(`action "${p.action}" requires comment_id.`);
@@ -1195,7 +1285,7 @@ export class GoogleSlidesClient {
     const mime = EXPORT_MIME[format];
     const url = new URL(`drive/v3/files/${encodeURIComponent(presentationId)}/export`, this.driveBase);
     url.searchParams.set("mimeType", mime);
-    const bytes = await this.downloadWithAuth(url.toString(), `export ${format}`);
+    const bytes = await this.onUserFile(() => this.downloadWithAuth(url.toString(), `export ${format}`));
     await writeFile(outputPath, bytes);
     return { saved_to: resolvePath(outputPath), bytes: bytes.byteLength, mime_type: mime };
   }

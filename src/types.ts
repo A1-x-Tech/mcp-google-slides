@@ -88,14 +88,15 @@ export interface GoogleSlidesConfig {
  * Google APIs report failures as a non-2xx HTTP status with a JSON envelope
  * ({ error: { code, message, status, details } }); the OAuth token endpoint
  * uses { error, error_description }. The parsed body is kept alongside the
- * status and a short readable message is derived.
+ * status and a short readable message is derived; an optional hint (what to
+ * do about it) is appended after the original status and message.
  */
 export class GoogleSlidesError extends Error {
   readonly status: number;
   readonly body?: unknown;
 
-  constructor(status: number, body: unknown) {
-    super(`HTTP ${status}: ${formatErrorBody(body)}`);
+  constructor(status: number, body: unknown, hint?: string) {
+    super(`HTTP ${status}: ${formatErrorBody(body)}${hint ? ` — ${hint}` : ""}`);
     this.name = "GoogleSlidesError";
     this.status = status;
     this.body = body;

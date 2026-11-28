@@ -5,8 +5,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type AccessTokenProvider,
+  DRIVE_FILE_ONLY_HINT,
   extractText,
   GoogleSlidesClient,
+  type LoginStatus,
   hexToRgbColor,
   sniffImageType,
   summarizePresentation,
@@ -1090,6 +1093,135 @@ test("exportPresentation surfaces the Drive error body", async () => {
       () => new GoogleSlidesClient(staticConfig()).exportPresentation("p1", "pptx", "/tmp/never.pptx"),
       /too large to be exported/,
     );
+  } finally {
+    mock.restore();
+  }
+});
+
+// ---- drive.file-only login (built-in client) ----
+
+const PRESENTATIONS_SCOPE = "https://www.googleapis.com/auth/presentations";
+const DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_FULL = "https://www.googleapis.com/auth/drive";
+
+/** A client with no env credentials, backed by an in-chat login provider. */
+function providerClient(status: LoginStatus): GoogleSlidesClient {
+  const provider: AccessTokenProvider = {
+    getAccessToken: async () => "STORED",
+    canRefresh: () => true,
+    status: () => status,
+  };
+  return new GoogleSlidesClient({ apiBase: BASE, driveApiBase: DRIVE, maxRetries: 0, retryBaseMs: 0 }, provider);
+}
+
+const DRIVE_FILE_LOGIN = { source: "stored" as const, grantedScopes: [PRESENTATIONS_SCOPE, DRIVE_FILE] };
+const NOT_FOUND_404 = () =>
+  new Response('{"error":{"code":404,"message":"File not found: p1.","status":"NOT_FOUND"}}', { status: 404 });
+const APP_NOT_AUTHORIZED_403 = () =>
+  new Response(
+    '{"error":{"code":403,"message":"The user has not granted the app 123 read access to the file p1.","errors":[{"reason":"appNotAuthorizedToFile"}]}}',
+    { status: 403 },
+  );
+
+test("drive.file-only stored login: comments 404 keeps the original error and adds the own-client hint", async () => {
+  const mock = mockFetch(NOT_FOUND_404);
+  try {
+    const err = await providerClient(DRIVE_FILE_LOGIN)
+      .manageComments({ presentationId: "p1", action: "list" })
+      .then(
+        () => assert.fail("must reject"),
+        (e: unknown) => e as Error & { status: number },
+      );
+    assert.equal(err.status, 404);
+    assert.match(err.message, /^HTTP 404: \[NOT_FOUND\] File not found: p1\./);
+    assert.ok(err.message.includes(DRIVE_FILE_ONLY_HINT));
+    assert.match(err.message, /setup_instructions → set_client → start_login/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("drive.file-only stored login: export 403 gets the own-client hint", async () => {
+  const mock = mockFetch(APP_NOT_AUTHORIZED_403);
+  try {
+    await assert.rejects(
+      () => providerClient(DRIVE_FILE_LOGIN).exportPresentation("p1", "pdf", "/tmp/never.pdf"),
+      (e: Error) =>
+        e.message.startsWith("HTTP 403: The user has not granted the app") && e.message.includes(DRIVE_FILE_ONLY_HINT),
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("no hint with a full-drive login, a provider env token or this config's env token", async () => {
+  const mock = mockFetch(NOT_FOUND_404);
+  const noHint = (e: Error) => /File not found/.test(e.message) && !e.message.includes(DRIVE_FILE_ONLY_HINT);
+  try {
+    const fullDrive = providerClient({ source: "stored", grantedScopes: [PRESENTATIONS_SCOPE, DRIVE_FILE, DRIVE_FULL] });
+    await assert.rejects(() => fullDrive.manageComments({ presentationId: "p1", action: "list" }), noHint);
+    await assert.rejects(() => fullDrive.exportPresentation("p1", "pdf", "/tmp/never.pdf"), noHint);
+
+    const providerEnv = providerClient({ source: "env" });
+    await assert.rejects(() => providerEnv.manageComments({ presentationId: "p1", action: "list" }), noHint);
+
+    const configEnv = new GoogleSlidesClient(staticConfig(), {
+      getAccessToken: async () => "STORED",
+      canRefresh: () => true,
+      status: () => DRIVE_FILE_LOGIN,
+    });
+    await assert.rejects(() => configEnv.exportPresentation("p1", "pdf", "/tmp/never.pdf"), noHint);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("drive.file-only login: a non-403/404 or rate-limit Drive error stays untouched", async () => {
+  const responses = [
+    () => new Response('{"error":{"code":400,"message":"Bad comment."}}', { status: 400 }),
+    () =>
+      new Response(
+        '{"error":{"code":403,"message":"Rate Limit Exceeded","errors":[{"reason":"userRateLimitExceeded"}]}}',
+        { status: 403 },
+      ),
+  ];
+  for (const response of responses) {
+    const mock = mockFetch(response);
+    try {
+      await assert.rejects(
+        () => providerClient(DRIVE_FILE_LOGIN).manageComments({ presentationId: "p1", action: "create", content: "x" }),
+        (e: Error) => !e.message.includes(DRIVE_FILE_ONLY_HINT),
+      );
+    } finally {
+      mock.restore();
+    }
+  }
+});
+
+test("drive.file-only login: the local-image upload (an app-created file) works unchanged", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "slides-img-"));
+  const img = join(dir, "logo.png");
+  await writeFile(img, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
+  const mock = mockFetch((url, init) => {
+    if (url.startsWith(`${DRIVE}/upload/drive/v3/files`)) return okJson({ id: "drive-file-1" });
+    if (url.includes("/permissions")) return okJson({ id: "perm-1" });
+    if (url.includes(":batchUpdate")) return okJson({ replies: [{ createImage: { objectId: "img-1" } }] });
+    if (String(init.method) === "DELETE") return new Response(null, { status: 204 });
+    return okJson({ ok: true });
+  });
+  try {
+    const result = (await providerClient(DRIVE_FILE_LOGIN).createImage({
+      presentationId: "p",
+      pageObjectId: "s1",
+      imagePath: img,
+    })) as Record<string, unknown>;
+    assert.deepEqual(
+      mock.calls.map((c) => c.method),
+      ["POST", "POST", "POST", "DELETE"],
+      "upload, permission, insert, cleanup",
+    );
+    assert.ok(mock.calls.every((c) => c.auth === "Bearer STORED"));
+    assert.deepEqual(result.uploaded_image, { drive_file_id: "drive-file-1", temp_file: "deleted" });
   } finally {
     mock.restore();
   }

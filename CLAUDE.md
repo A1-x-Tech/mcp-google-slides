@@ -100,6 +100,12 @@ npm run smoke      # live check: read-only by default; GOOGLE_SLIDES_SMOKE_WRITE
 - **Auth is the client's job.** Tools never see tokens; the Bearer header, refresh, caching
   and the 401 replay all live in `requestAgainst()`/`accessToken()`. The thumbnail download
   deliberately carries **no** auth header and only trusts `*.googleusercontent.com`.
+- **The built-in client never asks for the full `drive` scope.** Its login requests
+  `presentations` + `drive.file` (`DEFAULT_CLIENT_SCOPES` in `src/tools/auth.ts` — the scopes
+  Google verified); own clients keep `drive` (`LOGIN_SCOPES`). Drive calls on the user's
+  existing presentation (comments, export) go through `onUserFile()` in `client.ts`, which adds
+  `DRIVE_FILE_ONLY_HINT` to a 403/404 under a drive.file-only stored login; app-created files
+  (the temp image upload) stay outside it.
 - **Everything is addressed by object ids** — descriptions must keep steering the model to
   `list_slides` before any mutation, and `batchUpdate` atomicity must stay documented in the
   instructions (one bad request voids the batch).

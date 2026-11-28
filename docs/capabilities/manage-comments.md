@@ -39,7 +39,7 @@ The source marks the entire “Manage comments” call as destructive: it can pe
 
 ## Errors and limitations
 
-Requires a Drive scope on the OAuth token (https://www.googleapis.com/auth/drive) — a presentations-only token gets a 403 here.
+Needs Drive access to the file: with the built-in sign-in (drive.file) it works only on presentations this server created (create_presentation) — any other deck answers 403/404 with a hint to connect your own OAuth client; an own client signs in with the full drive scope and reaches any deck. A presentations-only token gets a 403 here.
 
 Access also depends on token permissions, quotas, and upstream API limits.
 

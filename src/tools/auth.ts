@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  A1_DEFAULT_CLIENT,
   registerGoogleAuth,
   TokenProvider,
   unconfiguredPrefix,
@@ -8,12 +9,28 @@ import {
 import { fail } from "./util.js";
 
 /**
- * The scopes an in-chat login requests (the per-task table lives in
- * docs/TOOLS.md). The component always adds the identity scopes on top. The full `drive` scope rides along because export and comments reach presentations this server did not create; `drive.file` would silently fail on decks the user opened elsewhere.
+ * The scopes a login through the user's OWN client (env or set_client)
+ * requests (the per-task table lives in docs/TOOLS.md). The component always
+ * adds the identity scopes on top. The full `drive` scope rides along because
+ * export and comments reach presentations this server did not create;
+ * `drive.file` would fail on decks the user opened elsewhere.
  */
 export const LOGIN_SCOPES = [
   "https://www.googleapis.com/auth/presentations",
   "https://www.googleapis.com/auth/drive",
+];
+
+/**
+ * The scopes a login through the built-in A1 client requests. Google verifies
+ * that client only for `presentations` (sensitive) and `drive.file`
+ * (non-sensitive); the full `drive` scope is restricted (it needs a security
+ * audit) and must never be asked for through it. With drive.file, export and
+ * comments reach only presentations this server created — the client turns a
+ * Drive 403/404 there into the own-client hint (DRIVE_FILE_ONLY_HINT).
+ */
+export const DEFAULT_CLIENT_SCOPES = [
+  "https://www.googleapis.com/auth/presentations",
+  "https://www.googleapis.com/auth/drive.file",
 ];
 
 /**
@@ -27,6 +44,10 @@ export const AUTH_OPTIONS: GoogleAuthOptions = {
   serverName: "slides",
   envPrefix: "GOOGLE_SLIDES",
   scopes: LOGIN_SCOPES,
+  // Built-in A1 OAuth client: login without a Google Cloud project. Env and set_client still win
+  // and keep LOGIN_SCOPES; the built-in client asks only for its verified scopes.
+  defaultClient: A1_DEFAULT_CLIENT,
+  defaultClientScopes: DEFAULT_CLIENT_SCOPES,
   // Login-tool failures go through the server's own renderer, so telemetry gets their origin.
   fail,
 };

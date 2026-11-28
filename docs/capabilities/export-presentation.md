@@ -34,7 +34,7 @@ The tool reads Google Slides data and does not change it.
 
 ## Errors and limitations
 
-Served by the Drive export endpoint internally, which caps exports at 10 MB — a bigger deck fails with an export-size error (split it or use the Slides UI). Requires a Drive scope on the OAuth token (drive.readonly is enough; presentations-only gets a 403). Returns saved_to, bytes and mime_type; nothing in the presentation changes.
+Served by the Drive export endpoint internally, which caps exports at 10 MB — a bigger deck fails with an export-size error (split it or use the Slides UI). Requires a Drive scope on the OAuth token (drive.readonly is enough; presentations-only gets a 403). With the built-in sign-in (drive.file) it works only on presentations this server created (create_presentation) — any other deck answers 403/404 with a hint to connect your own OAuth client, which signs in with the full drive scope. Returns saved_to, bytes and mime_type; nothing in the presentation changes.
 
 Access also depends on token permissions, quotas, and upstream API limits.
 

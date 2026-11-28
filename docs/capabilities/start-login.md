@@ -12,7 +12,7 @@ Starts the browser half of the login: it listens on `127.0.0.1`, builds the Goog
 
 ## When to use it
 
-Use it once an OAuth client exists — from the environment or from [`set_client`](./set-client.md). After the user approves, call [`finish_login`](./finish-login.md) to complete the exchange.
+Use it to connect. Without your own OAuth client it uses the built-in A1 client — no Google Cloud project needed — and requests `presentations` + `drive.file`; with your own client (from the environment or from [`set_client`](./set-client.md), which take priority) it requests `presentations` + `drive`. After the user approves, call [`finish_login`](./finish-login.md) to complete the exchange.
 
 ## What to provide
 
@@ -32,7 +32,7 @@ Nothing yet — consent is granted in the browser, and the token appears only at
 
 ## Errors and limitations
 
-Deliberately not marked read-only: it opens a local listener, holds pending state and initiates an OAuth flow — a read-only hint would let a client run it without confirmation, so a prompt injection could start a login silently. The attempt expires after ten minutes — start again if the user takes longer. A blocked or busy loopback port breaks the redirect; pin one with `GOOGLE_SLIDES_OAUTH_PORT` when the client runs over SSH forwarding. Without an OAuth client the call fails actionably, naming `set_client` and the environment variables.
+Deliberately not marked read-only: it opens a local listener, holds pending state and initiates an OAuth flow — a read-only hint would let a client run it without confirmation, so a prompt injection could start a login silently. The attempt expires after ten minutes — start again if the user takes longer. A blocked or busy loopback port breaks the redirect; pin one with `GOOGLE_SLIDES_OAUTH_PORT` when the client runs over SSH forwarding. While the app's Google verification is in progress, the built-in client's consent flow may show a "Google hasn't verified this app" screen: choose **Advanced → Go to A1 MCP**. A built-in login reaches through Drive (comments, export) only presentations this server created; for other presentations run `set_client` with your own client and start the login again.
 
 ## Related MCP tools
 

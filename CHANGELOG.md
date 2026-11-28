@@ -7,6 +7,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Built-in OAuth client: connecting no longer needs a Google Cloud project. `start_login`
+  returns a Google sign-in link right away and `finish_login` completes it. Until Google
+  verifies the app, the consent flow shows a "Google hasn't verified this app" screen.
+  Your own client still works and takes priority: environment variables first, then
+  `set_client` (`@a1-x-tech/mcp-google-auth` 0.1.5).
+
+### Changed
+
+- A login through the built-in client requests `presentations` + `drive.file` instead of the
+  full `drive` scope; your own client keeps `drive`. With `drive.file`, `manage_comments` and
+  `export_presentation` reach only presentations this server created: on any other deck
+  Drive's 403/404 now comes with a hint to connect your own OAuth client (`setup_instructions`
+  → `set_client` → `start_login`). All Slides editing tools and local-image upload work on
+  any presentation either way.
+
 ## [1.1.2] — 2026-11-05
 
 ### Fixed

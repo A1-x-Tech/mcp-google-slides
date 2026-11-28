@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { A1_DEFAULT_CLIENT, requestedScopes } from "@a1-x-tech/mcp-google-auth";
 import {
   AUTH_OPTIONS,
   authUnconfiguredPrefix,
+  DEFAULT_CLIENT_SCOPES,
   hasAuthToken,
   LOGIN_SCOPES,
   registerAuthTools,
@@ -70,6 +72,23 @@ test("options pin this server's wiring: env prefix, server name and documented s
     "https://www.googleapis.com/auth/presentations",
     "https://www.googleapis.com/auth/drive",
   ]);
+});
+
+test("the built-in client is wired and asks only for its verified scopes — never the full drive", () => {
+  const DRIVE = "https://www.googleapis.com/auth/drive";
+  const DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
+  assert.equal(AUTH_OPTIONS.defaultClient, A1_DEFAULT_CLIENT);
+  assert.deepEqual(AUTH_OPTIONS.defaultClientScopes, DEFAULT_CLIENT_SCOPES);
+  assert.deepEqual(DEFAULT_CLIENT_SCOPES, ["https://www.googleapis.com/auth/presentations", DRIVE_FILE]);
+
+  const builtIn = requestedScopes(AUTH_OPTIONS, A1_DEFAULT_CLIENT);
+  assert.ok(builtIn.includes(DRIVE_FILE), "built-in login needs drive.file for uploads/created decks");
+  assert.ok(!builtIn.includes(DRIVE), "the restricted drive scope must never go through the built-in client");
+  for (const own of [{ clientId: "own-client.apps.googleusercontent.com" }, undefined]) {
+    const scopes = requestedScopes(AUTH_OPTIONS, own);
+    assert.ok(scopes.includes(DRIVE), `${own?.clientId} keeps the full drive scope`);
+    assert.ok(scopes.includes("https://www.googleapis.com/auth/presentations"));
+  }
 });
 
 test("registers exactly the six contract tools and returns the shared TokenProvider", () => {

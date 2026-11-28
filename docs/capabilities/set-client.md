@@ -12,7 +12,7 @@ Takes the **path** to the `client_secret_*.json` file that "Download JSON" produ
 
 ## When to use it
 
-Use it right after the user creates a Desktop OAuth client with the steps from [`setup_instructions`](./setup-instructions.md), or when switching to a different Cloud project. Not needed when `GOOGLE_SLIDES_CLIENT_ID` and `GOOGLE_SLIDES_CLIENT_SECRET` are already set in the environment — those win.
+Use it right after the user creates a Desktop OAuth client with the steps from [`setup_instructions`](./setup-instructions.md), or when switching to a different Cloud project. Not needed for a first login — [`start_login`](./start-login.md) falls back to the built-in A1 client — but required for comments and export on presentations this server did not create: the built-in client gets only `drive.file`, your own client gets full `drive`. Run `start_login` again after saving it. Not needed when `GOOGLE_SLIDES_CLIENT_ID` and `GOOGLE_SLIDES_CLIENT_SECRET` are already set in the environment — those win.
 
 ## What to provide
 
