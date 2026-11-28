@@ -55,6 +55,26 @@ const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const DRIVE_FILE_ONLY_HINT =
   "The built-in sign-in grants Google Drive access only to files this server created (drive.file scope), so comments and export do not reach presentations created elsewhere. For those, connect your own OAuth client: setup_instructions → set_client → start_login again. The Slides editing tools keep working on any presentation.";
 
+/**
+ * Whether a Drive error is the "this app may not touch that file" answer a
+ * drive.file token gets: 404 notFound, or a 403 that is not a rate or quota
+ * limit (Drive answers those with 403 too, and they have nothing to do with
+ * file access).
+ */
+function isDriveFileAccessDenied(err: GoogleSlidesError): boolean {
+  if (err.status === 404) return true;
+  if (err.status !== 403) return false;
+  const body = err.body;
+  const envelope = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
+  const errors =
+    typeof envelope === "object" && envelope !== null && "errors" in envelope ? envelope.errors : undefined;
+  if (!Array.isArray(errors)) return true;
+  return !errors.some(
+    (e: unknown) =>
+      typeof e === "object" && e !== null && "reason" in e && /limit|quota/i.test(String(e.reason)),
+  );
+}
+
 /** Google's OAuth2 token endpoint — refresh tokens are exchanged here. */
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
@@ -574,14 +594,15 @@ export class GoogleSlidesClient {
   /**
    * Runs a Drive call on the user's EXISTING presentation (comments, export —
    * never the temp image upload, which this server creates and drive.file
-   * covers). A 403/404 under a drive.file-only stored login is rethrown with
-   * {@link DRIVE_FILE_ONLY_HINT}, keeping the original status and message.
+   * covers). A 403/404 that denies file access under a drive.file-only stored
+   * login is rethrown with {@link DRIVE_FILE_ONLY_HINT}, keeping the original
+   * status and message.
    */
   private async onUserFile<T>(call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (err) {
-      if (err instanceof GoogleSlidesError && (err.status === 403 || err.status === 404) && this.isDriveFileOnlyLogin()) {
+      if (err instanceof GoogleSlidesError && isDriveFileAccessDenied(err) && this.isDriveFileOnlyLogin()) {
         throw new GoogleSlidesError(err.status, err.body, DRIVE_FILE_ONLY_HINT);
       }
       throw err;

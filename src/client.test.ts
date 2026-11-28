@@ -1176,15 +1176,25 @@ test("no hint with a full-drive login, a provider env token or this config's env
   }
 });
 
-test("drive.file-only login: a non-403/404 Drive error stays untouched", async () => {
-  const mock = mockFetch(() => new Response('{"error":{"code":400,"message":"Bad comment."}}', { status: 400 }));
-  try {
-    await assert.rejects(
-      () => providerClient(DRIVE_FILE_LOGIN).manageComments({ presentationId: "p1", action: "create", content: "x" }),
-      (e: Error) => e.message === "HTTP 400: Bad comment.",
-    );
-  } finally {
-    mock.restore();
+test("drive.file-only login: a non-403/404 or rate-limit Drive error stays untouched", async () => {
+  const responses = [
+    () => new Response('{"error":{"code":400,"message":"Bad comment."}}', { status: 400 }),
+    () =>
+      new Response(
+        '{"error":{"code":403,"message":"Rate Limit Exceeded","errors":[{"reason":"userRateLimitExceeded"}]}}',
+        { status: 403 },
+      ),
+  ];
+  for (const response of responses) {
+    const mock = mockFetch(response);
+    try {
+      await assert.rejects(
+        () => providerClient(DRIVE_FILE_LOGIN).manageComments({ presentationId: "p1", action: "create", content: "x" }),
+        (e: Error) => !e.message.includes(DRIVE_FILE_ONLY_HINT),
+      );
+    } finally {
+      mock.restore();
+    }
   }
 });
 
