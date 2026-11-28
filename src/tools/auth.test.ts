@@ -81,12 +81,12 @@ test("the built-in client is wired and asks only for its verified scopes — nev
   assert.deepEqual(AUTH_OPTIONS.defaultClientScopes, DEFAULT_CLIENT_SCOPES);
   assert.deepEqual(DEFAULT_CLIENT_SCOPES, ["https://www.googleapis.com/auth/presentations", DRIVE_FILE]);
 
-  const builtIn = requestedScopes(AUTH_OPTIONS, "default");
+  const builtIn = requestedScopes(AUTH_OPTIONS, A1_DEFAULT_CLIENT);
   assert.ok(builtIn.includes(DRIVE_FILE), "built-in login needs drive.file for uploads/created decks");
   assert.ok(!builtIn.includes(DRIVE), "the restricted drive scope must never go through the built-in client");
-  for (const own of ["env", "file"] as const) {
+  for (const own of [{ clientId: "own-client.apps.googleusercontent.com" }, undefined]) {
     const scopes = requestedScopes(AUTH_OPTIONS, own);
-    assert.ok(scopes.includes(DRIVE), `${own} client keeps the full drive scope`);
+    assert.ok(scopes.includes(DRIVE), `${own?.clientId} keeps the full drive scope`);
     assert.ok(scopes.includes("https://www.googleapis.com/auth/presentations"));
   }
 });
