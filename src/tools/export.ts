@@ -47,7 +47,7 @@ export function registerExportTools(server: McpServer, client: GoogleSlidesClien
       title: "Export the presentation",
       annotations: READ_ONLY,
       description:
-        "Downloads the whole presentation as pdf, pptx, odp or txt (txt = all text incl. speaker notes) and saves it to output_path, overwriting an existing file. Served by the Drive export endpoint internally, which caps exports at 10 MB — a bigger deck fails with an export-size error (split it or use the Slides UI). Requires a Drive scope on the OAuth token (drive.readonly is enough; presentations-only gets a 403). Returns saved_to, bytes and mime_type; nothing in the presentation changes.",
+        "Downloads the whole presentation as pdf, pptx, odp or txt (txt = all text incl. speaker notes) and saves it to output_path, overwriting an existing file. Served by the Drive export endpoint internally, which caps exports at 10 MB — a bigger deck fails with an export-size error (split it or use the Slides UI). Requires a Drive scope on the OAuth token (drive.readonly is enough; presentations-only gets a 403). With the built-in sign-in (drive.file) it works only on presentations this server created (create_presentation) — any other deck answers 403/404 with a hint to connect your own OAuth client, which signs in with the full drive scope. Returns saved_to, bytes and mime_type; nothing in the presentation changes.",
       inputSchema: {
         presentation_id: presentationIdSchema(),
         format: z.enum(["pdf", "pptx", "odp", "txt"]).describe("The export format."),

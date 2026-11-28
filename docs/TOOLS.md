@@ -69,14 +69,14 @@ field masks, EMU transforms) and handles OAuth entirely on its own.
 
 | Tool | Description |
 |---|---|
-| `manage_comments` | `action`: `list` (explicit fields mask, pagination, `include_deleted`), `get`, `create` (unanchored — the Drive API cannot anchor new comments to a slide), `reply` (with optional `resolve`), `delete`. Needs a Drive scope on the token. |
+| `manage_comments` | `action`: `list` (explicit fields mask, pagination, `include_deleted`), `get`, `create` (unanchored — the Drive API cannot anchor new comments to a slide), `reply` (with optional `resolve`), `delete`. Needs a Drive scope on the token; with the built-in sign-in (`drive.file`) only on decks this server created — other decks get a 403/404 with the own-client hint. |
 
 ## Thumbnails & export
 
 | Tool | Description |
 |---|---|
 | `get_thumbnail` | Renders a page to PNG: returns a short-lived (~30 min) `contentUrl`, or saves the file when `output_path` is given (download restricted to `*.googleusercontent.com`, no auth header). Expensive-read quota. |
-| `export_presentation` | Drive export → local file: `pdf` / `pptx` / `odp` / `txt`. Capped at 10 MB by the export endpoint; needs a Drive scope. |
+| `export_presentation` | Drive export → local file: `pdf` / `pptx` / `odp` / `txt`. Capped at 10 MB by the export endpoint; needs a Drive scope; with the built-in sign-in (`drive.file`) only on decks this server created — other decks get a 403/404 with the own-client hint. |
 
 ## Escape hatch
 
@@ -100,8 +100,8 @@ field masks, EMU transforms) and handles OAuth entirely on its own.
 | Scope | Needed for |
 |---|---|
 | `https://www.googleapis.com/auth/presentations` | all Slides reads and writes (or `presentations.readonly` for a read-only install) |
-| `https://www.googleapis.com/auth/drive.file` | `image_path` upload/cleanup; export/comments on decks **created by this app** |
-| `https://www.googleapis.com/auth/drive` | comments and export on arbitrary presentations (`drive.readonly` suffices for export only) |
+| `https://www.googleapis.com/auth/drive.file` | `image_path` upload/cleanup; export/comments on decks **created by this app**. The built-in client's in-chat login requests `presentations` + `drive.file` only |
+| `https://www.googleapis.com/auth/drive` | comments and export on arbitrary presentations (`drive.readonly` suffices for export only). Requested by an in-chat login through your own client (env or `set_client`); never through the built-in client |
 
 ## Environment variables
 
