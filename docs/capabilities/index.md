@@ -7,7 +7,7 @@ Use this catalog to choose a ready-made capability. Full parameter schemas and A
 ## Connection
 
 - [Connection status](./auth-status.md) — Reports whether Google Slides is connected, where the token comes from, when it expires and which account it belongs to. **Impact:** read-only.
-- [Setup instructions](./setup-instructions.md) — Returns the step-by-step text for creating a Google Cloud OAuth client and enabling Google Slides API, ready to show the user verbatim. **Impact:** read-only.
+- [Setup instructions](./setup-instructions.md) — Says how to connect: with the built-in A1 client just the two login calls, and for your own OAuth client the Google Cloud checklist, ready to show the user verbatim. **Impact:** read-only.
 - [Save the OAuth client](./set-client.md) — Reads the OAuth client JSON downloaded from Google Cloud Console and stores it for every mcp-google-* server to reuse. **Impact:** changes data.
 - [Start the login](./start-login.md) — Opens a loopback + PKCE login and returns the Google consent URL for the user to approve in their browser. **Impact:** changes data.
 - [Finish the login](./finish-login.md) — Exchanges the approved consent for tokens, stores them owner-only and verifies that the connection really works. **Impact:** changes data.
