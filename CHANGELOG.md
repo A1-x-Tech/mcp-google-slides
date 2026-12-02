@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README and the `start_login` page: Google approved the A1 MCP app's verification for this
+  server's scopes, so the note about the "Google hasn't verified this app" screen is gone.
+
 ## [1.2.0] — 2026-11-28
 
 ### Added

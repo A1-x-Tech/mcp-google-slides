@@ -32,7 +32,7 @@ Nothing yet — consent is granted in the browser, and the token appears only at
 
 ## Errors and limitations
 
-Deliberately not marked read-only: it opens a local listener, holds pending state and initiates an OAuth flow — a read-only hint would let a client run it without confirmation, so a prompt injection could start a login silently. The attempt expires after ten minutes — start again if the user takes longer. A blocked or busy loopback port breaks the redirect; pin one with `GOOGLE_SLIDES_OAUTH_PORT` when the client runs over SSH forwarding. While the app's Google verification is in progress, the built-in client's consent flow may show a "Google hasn't verified this app" screen: choose **Advanced → Go to A1 MCP**. A built-in login reaches through Drive (comments, export) only presentations this server created; for other presentations run `set_client` with your own client and start the login again.
+Deliberately not marked read-only: it opens a local listener, holds pending state and initiates an OAuth flow — a read-only hint would let a client run it without confirmation, so a prompt injection could start a login silently. The attempt expires after ten minutes — start again if the user takes longer. A blocked or busy loopback port breaks the redirect; pin one with `GOOGLE_SLIDES_OAUTH_PORT` when the client runs over SSH forwarding. A built-in login reaches through Drive (comments, export) only presentations this server created; for other presentations run `set_client` with your own client and start the login again.
 
 ## Related MCP tools
 

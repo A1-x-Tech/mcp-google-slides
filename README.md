@@ -234,7 +234,7 @@ Say "connect Google Slides". The server ships with a built-in OAuth client, so t
 1. `start_login` returns a Google consent link. Open it **on this machine** and approve; the code comes back to a one-shot listener on `127.0.0.1` (PKCE), never through the chat.
 2. `finish_login` exchanges the code and saves the tokens to `~/.config/mcp-google-slides/credentials.json` (mode 0600).
 
-Google may show a **"Google hasn't verified this app"** screen while the app's verification is in progress: choose **Advanced → Go to A1 MCP**. The built-in client only identifies the app to Google — the tokens are issued to and stored on your machine, and A1 never receives them.
+Google has approved verification of the A1 MCP app for the scopes this server requests. The built-in client only identifies the app to Google — the tokens are issued to and stored on your machine, and A1 never receives them.
 
 The built-in client asks for `presentations` and `drive.file`, not full Drive access. Every Slides tool works on any presentation you can open, and local-image upload works too. Comments (`manage_comments`) and export (`export_presentation`) go through Drive, so with the built-in client they work only on presentations this server created; on a deck created elsewhere they fail with an error that names the fix — connect your own OAuth client.
 
