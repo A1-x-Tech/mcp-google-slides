@@ -41,20 +41,23 @@ version (even a metadata-only change needs a bump).
 ```bash
 brew install mcp-publisher                            # or a binary from modelcontextprotocol/registry releases
 mcp-publisher logout                                  # login over a live token won't re-issue it
-mcp-publisher login github --token "$(gh auth token)" # NOT the bare `login github` — see below
+mcp-publisher login github                            # token from MCP_GITHUB_TOKEN — see below
 mcp-publisher publish                                 # from the repo root (where server.json lives)
 ```
 
-> ⚠️ **Log in with a token, not the device flow.** `mcp-publisher login github` without
-> `--token` authorizes the registry's OAuth app; an organization with "Only approved
-> applications can access data" is invisible to it, so the registry sees no organizations and
-> replies `403 Forbidden: You have permission to publish: io.github.<personal-login>/*`. The
-> `gh` token already has the `read:org` scope and sees the organization.
+> ⚠️ **Log in with a classic PAT from `MCP_GITHUB_TOKEN`.** `mcp-publisher login github` reads
+> the token from that variable. Use a classic personal access token (`ghp_…`) with only the
+> `read:org` scope, issued by an Owner of `A1-x-Tech`: the registry grants `io.github.A1-x-Tech/*`
+> only to organization Owners (a private membership is fine). Unlike `--token`, the environment
+> variable keeps the token out of argv and shell history.
 >
-> You can recognize it by the 403 text: it lists the available namespaces. If only the
-> **personal** `io.github.<login>/*` shows up and no organization — it's the login method.
-> Public membership is required but not sufficient; verify with
-> `curl -s https://api.github.com/users/<login>/orgs` — it must show `A1-x-Tech`.
+> - Since 2026-12-06 the registry accepts only `ghp_…` and `github_pat_…` tokens
+>   ([GHSA-gffq-g4jm-4rph](https://github.com/modelcontextprotocol/registry/security/advisories/GHSA-gffq-g4jm-4rph)):
+>   `gh auth token` (`gho_…`) now fails with `401 … This type of token is not accepted`.
+> - Without the variable, `login github` runs the device flow, which sees no organizations
+>   ([registry#1468](https://github.com/modelcontextprotocol/registry/issues/1468)) and grants only the
+>   personal namespace: `publish` then fails with
+>   `403 Forbidden: You have permission to publish: io.github.<login>/*`.
 
 ### What the registry verifies
 
