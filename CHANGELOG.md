@@ -9,6 +9,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Docs: `logout` deletes only the local login and no longer revokes the app's access at Google, and logging in under another account no longer revokes the previous one (`@a1-x-tech/mcp-google-auth` 0.1.6). Google revokes access for the whole OAuth app at once, so a revoke also disconnected the user's other servers.
 - README and the `start_login` page: Google approved the A1 MCP app's verification for this
   server's scopes, so the note about the "Google hasn't verified this app" screen is gone.
 
