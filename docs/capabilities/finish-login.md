@@ -24,7 +24,7 @@ The connected account email, token expiry, whether automatic renewal is availabl
 
 ## What changes in Google Slides
 
-No Google Slides data changes. A new OAuth grant appears in the user's Google Account, and the credentials file is created locally.
+No Google Slides data changes. A new OAuth grant appears in the user's Google Account, and the credentials file is created locally. Logging in under a different account replaces the previous login locally (the response carries `previousAccountEmail`); the previous account's access at Google is not revoked.
 
 ## Example request
 

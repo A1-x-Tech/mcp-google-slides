@@ -1,6 +1,6 @@
 # Google Slides: Disconnect — MCP tool
 
-**Google Slides MCP tool:** Revokes the stored token at Google and deletes the local login; environment credentials are left untouched.
+**Google Slides MCP tool:** Deletes the locally stored login; the app's access at Google stays in place, and environment credentials are left untouched.
 
 Technical name: `logout`
 
@@ -8,11 +8,11 @@ Technical name: `logout`
 
 > I want to disconnect this server from my Google account.
 
-Removes the locally stored tokens so the server stops acting as that account, and tells Google to drop the grant.
+Removes the locally stored tokens so the server stops acting as that account. Nothing is revoked at Google: Google revokes access for the whole OAuth app at once, which would also disconnect every other server signed in with the same Google account through it.
 
 ## When to use it
 
-Use it when handing the machine to someone else, when switching Google accounts, or when a secret may have leaked. Check [`auth_status`](./auth-status.md) first to see what is about to be removed.
+Use it when handing the machine to someone else, or when switching Google accounts. Check [`auth_status`](./auth-status.md) first to see what is about to be removed. If a token may have leaked, `logout` is not enough: remove the app's access at https://myaccount.google.com/permissions, then log in again.
 
 ## What to provide
 
@@ -20,11 +20,11 @@ No parameters.
 
 ## What it returns
 
-Whether the token was revoked at Google, whether stored data was removed, and whether environment credentials remain in effect afterwards.
+Whether stored data was removed, whether environment credentials remain in effect afterwards, and a note on removing the app's access at Google.
 
 ## What changes in Google Slides
 
-No Google Slides data changes. The stored token is revoked at Google's revoke endpoint and the local credentials are deleted irreversibly. If the revoke call fails, the deletion still happens and the grant can be removed at https://myaccount.google.com/permissions.
+No Google Slides data changes. The local credentials are deleted irreversibly. Nothing is revoked at Google; to remove the app's access too, use https://myaccount.google.com/permissions, which signs out every server that uses the same OAuth app with this account.
 
 ## Example request
 
